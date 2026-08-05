@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Biblioteca Viva — Zona de Tareas</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bv-header">
+  <div>
+    <h1>📚 Biblioteca Viva</h1>
+    <div class="sub">Zona de Tareas</div>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <h2>Elige tu grado</h2>
+    <div class="grade-grid" id="grid-grados"></div>
+    <div id="bv-contador" class="counter-pill"></div>
+  </div>
+
+  <div class="card small-note">
+    <strong>Catálogo en expansión:</strong> 1er grado ya está completo (los tres libros: Proyectos del Aula,
+    Proyectos Escolares y Proyectos Comunitarios). Los grados restantes se agregan por lotes en <code>data.js</code>
+    — ninguna otra página necesita cambiar cuando se completen.
+  </div>
+</main>
+
+<footer class="bv-footer">Biblioteca Viva · Escuela Primaria "Molino de Rosas"</footer>
+
+<script src="data.js"></script>
+<script src="counter.js"></script>
+<script>
+bvContar('portada');
+
+const nombres = {'1':'Primer','2':'Segundo','3':'Tercer','4':'Cuarto','5':'Quinto','6':'Sexto'};
+const grid = document.getElementById('grid-grados');
+['1','2','3','4','5','6'].forEach(g=>{
+  const total = PROYECTOS.filter(p=>p.grado===g).length;
+  const a = document.createElement('a');
+  a.href = 'grado.html?grado=' + g;
+  a.className = 'grade-card' + (total ? '' : ' disabled');
+  a.innerHTML = `<span class="n">${g}°</span>${nombres[g]} grado<br><span class="small-note">${total} proyecto${total===1?'':'s'}</span>`;
+  grid.appendChild(a);
+});
+</script>
+</body>
+</html>

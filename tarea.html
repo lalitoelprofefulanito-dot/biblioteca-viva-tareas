@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mi tarea — Biblioteca Viva</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body>
+<header class="bv-header">
+  <div>
+    <h1 id="titulo-header">Mi tarea</h1>
+    <div class="sub" id="subtitulo-header"></div>
+  </div>
+  <a class="back" href="index.html">← Portada</a>
+</header>
+<main>
+  <div class="card info-box" id="ficha"></div>
+  <div id="bv-contador" class="small-note" style="margin:-14px 0 18px;"></div>
+
+  <!-- Sección Buscador -->
+  <div class="card" id="sec-buscador" style="display:none;">
+    <h2>🔍 Busca lo que necesitas</h2>
+    <div class="cse-box">
+      <div class="gcse-search"></div>
+      <p class="small-note">
+        ⚙️ El docente debe crear un Motor de Búsqueda Programable con SafeSearch estricto en
+        <a href="https://programmablesearchengine.google.com" target="_blank">programmablesearchengine.google.com</a>
+        y pegar el ID en <code>tarea.html</code> (busca <code>TU_CX_AQUI</code>).
+      </p>
+    </div>
+  </div>
+
+  <!-- Sección Pizarrón -->
+  <div class="card" id="sec-pizarron" style="display:none;">
+    <h2>🖌️ Tu lienzo</h2>
+    <div class="toolbar">
+      <label>Color <input type="color" id="p-color" value="#0F6E6A"></label>
+      <label>Grosor <input type="range" id="p-grosor" min="1" max="30" value="5"></label>
+      <button type="button" class="ghost" id="p-borrar">Borrar todo</button>
+    </div>
+    <canvas id="p-canvas" width="760" height="440"></canvas><br>
+    <button id="p-descargar">⬇️ Descargar mi dibujo (PNG)</button>
+  </div>
+
+  <!-- Sección Clasificador -->
+  <div class="card" id="sec-clasificador" style="display:none;">
+    <h2>🖱️ Clasifica tus elementos</h2>
+    <div id="c-area">
+      <p class="small-note">Escribe una idea y agrégala como tarjeta; luego arrástrala a la categoría correcta.</p>
+      <div class="toolbar">
+        <input type="text" id="c-nuevo" placeholder="Ej. Respeto, Manzana…" style="max-width:260px;">
+        <button type="button" id="c-agregar">+ Agregar tarjeta</button>
+      </div>
+      <div class="zone-title">Elementos disponibles</div>
+      <div class="pool" id="c-pool"></div>
+      <div style="display:flex; gap:16px; flex-wrap:wrap; margin-top:14px;">
+        <div style="flex:1; min-width:220px;">
+          <input type="text" id="c-nombre-a" value="Categoría A" style="margin-bottom:8px;">
+          <div class="drop-zone" id="c-zona-a"></div>
+        </div>
+        <div style="flex:1; min-width:220px;">
+          <input type="text" id="c-nombre-b" value="Categoría B" style="margin-bottom:8px;">
+          <div class="drop-zone" id="c-zona-b"></div>
+        </div>
+      </div>
+    </div>
+    <button id="c-descargar">⬇️ Descargar mi clasificación (imagen)</button>
+  </div>
+
+  <!-- Sección Generador -->
+  <div class="card" id="sec-generador" style="display:none;">
+    <h2>🎲 Arma tu creación</h2>
+    <p class="small-note">Da clic en las flechas para cambiar cada parte. Cuando termines, imprime tu diseño.</p>
+    <div class="gen-frame">
+      <div class="gen-display" id="g-display"></div>
+      <div class="gen-controls" id="g-controles"></div>
+    </div>
+    <button id="g-imprimir" class="secondary">🖨️ Imprimir / Guardar como PDF</button>
+  </div>
+
+  <!-- Sección Formulario -->
+  <div class="card" id="sec-formulario" style="display:none;">
+    <h2>📝 Completa tu ficha</h2>
+    <label for="f-nombre">Tu nombre</label>
+    <input type="text" id="f-nombre" placeholder="Nombre y grupo">
+    <label for="f-desarrollo">Lo que hiciste o investigaste</label>
+    <textarea id="f-desarrollo" placeholder="Escribe aquí con tus palabras…"></textarea>
+    <label for="f-conclusion">Conclusión / lo que aprendiste</label>
+    <textarea id="f-conclusion" placeholder="Escribe aquí…"></textarea>
+    <button id="f-generar">⬇️ Generar y descargar mi documento (Word)</button>
+  </div>
+</main>
+<footer class="bv-footer">Biblioteca Viva · Escuela Primaria "Molino de Rosas"</footer>
+
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script src="counter.js"></script>
+<script>
+const proyecto = getProyectoActual();
+pintarFicha(proyecto);
+
+if(proyecto){
+  document.getElementById('titulo-header').textContent = proyecto.nombre;
+  document.getElementById('subtitulo-header').textContent = proyecto.grado + '° grado · ' + proyecto.libro;
+  bvContar('tarea-' + proyecto.id);
+
+  const partes = proyecto.herramienta.split('-'); // p.ej. "buscador-pizarron" -> ["buscador","pizarron"]
+  partes.forEach(parte => {
+    const sec = document.getElementById('sec-' + parte);
+    if(sec) sec.style.display = 'block';
+  });
+}
+
+// ---------- Pizarrón ----------
+(function(){
+  const canvas = document.getElementById('p-canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  let dibujando = false;
+  function pos(e){
+    const r = canvas.getBoundingClientRect();
+    const ex = canvas.width/r.width, ey = canvas.height/r.height;
+    const cx = (e.touches?e.touches[0].clientX:e.clientX)-r.left;
+    const cy = (e.touches?e.touches[0].clientY:e.clientY)-r.top;
+    return {x:cx*ex, y:cy*ey};
+  }
+  function empezar(e){ dibujando=true; dibujar(e); }
+  function terminar(){ dibujando=false; ctx.beginPath(); }
+  function dibujar(e){
+    if(!dibujando) return; e.preventDefault();
+    const p = pos(e);
+    ctx.lineWidth = document.getElementById('p-grosor').value;
+    ctx.lineCap='round'; ctx.strokeStyle = document.getElementById('p-color').value;
+    ctx.lineTo(p.x,p.y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(p.x,p.y);
+  }
+  canvas.addEventListener('mousedown',empezar); canvas.addEventListener('mouseup',terminar);
+  canvas.addEventListener('mouseout',terminar); canvas.addEventListener('mousemove',dibujar);
+  canvas.addEventListener('touchstart',empezar); canvas.addEventListener('touchend',terminar);
+  canvas.addEventListener('touchmove',dibujar);
+  document.getElementById('p-borrar').addEventListener('click', ()=>{
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  });
+  document.getElementById('p-descargar').addEventListener('click', ()=>{
+    const a = document.createElement('a');
+    a.download = (proyecto?proyecto.nombre.replace(/\s+/g,'_'):'mi_dibujo') + '.png';
+    a.href = canvas.toDataURL('image/png');
+    a.click();
+  });
+})();
+
+// ---------- Clasificador ----------
+(function(){
+  let contador = 0;
+  function crearChip(texto){
+    const chip = document.createElement('div');
+    chip.className='chip'; chip.textContent=texto; chip.draggable=true; chip.id='c-chip-'+(contador++);
+    chip.addEventListener('dragstart', e=> e.dataTransfer.setData('text/plain', chip.id));
+    return chip;
+  }
+  document.getElementById('c-agregar').addEventListener('click', ()=>{
+    const input = document.getElementById('c-nuevo');
+    const val = input.value.trim();
+    if(!val) return;
+    document.getElementById('c-pool').appendChild(crearChip(val));
+    input.value='';
+  });
+  ['c-pool','c-zona-a','c-zona-b'].forEach(id=>{
+    const zone = document.getElementById(id);
+    zone.addEventListener('dragover', e=>e.preventDefault());
+    zone.addEventListener('drop', e=>{
+      e.preventDefault();
+      const cid = e.dataTransfer.getData('text/plain');
+      const el = document.getElementById(cid);
+      if(el) zone.appendChild(el);
+    });
+  });
+  document.getElementById('c-descargar').addEventListener('click', ()=>{
+    html2canvas(document.getElementById('c-area')).then(canvas=>{
+      const a = document.createElement('a');
+      a.download = (proyecto?proyecto.nombre.replace(/\s+/g,'_'):'mi_clasificacion') + '.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    });
+  });
+})();
+
+// ---------- Generador ----------
+(function(){
+  const capas = [
+    {nombre:'Parte 1', opciones:['😀','🐲','🦋','🐸','🦉','⭐']},
+    {nombre:'Parte 2', opciones:['🟩','🟦','🟨','🟪','🟧','⬛']},
+    {nombre:'Parte 3', opciones:['🌟','🌈','🔥','💧','🍃','✨']}
+  ];
+  const indices = capas.map(()=>0);
+  function render(){
+    document.getElementById('g-display').textContent = capas.map((c,i)=>c.opciones[indices[i]]).join(' ');
+  }
+  const controles = document.getElementById('g-controles');
+  capas.forEach((c,i)=>{
+    const div = document.createElement('div'); div.className='gen-layer';
+    const label = document.createElement('div'); label.textContent=c.nombre; label.style.fontWeight='600'; label.style.fontSize='.85rem';
+    const fila = document.createElement('div'); fila.style.display='flex'; fila.style.gap='6px';
+    const prev = document.createElement('button'); prev.type='button'; prev.textContent='◀'; prev.className='ghost';
+    const next = document.createElement('button'); next.type='button'; next.textContent='▶'; next.className='ghost';
+    prev.addEventListener('click', ()=>{ indices[i]=(indices[i]-1+c.opciones.length)%c.opciones.length; render(); });
+    next.addEventListener('click', ()=>{ indices[i]=(indices[i]+1)%c.opciones.length; render(); });
+    fila.appendChild(prev); fila.appendChild(next);
+    div.appendChild(label); div.appendChild(fila);
+    controles.appendChild(div);
+  });
+  render();
+  document.getElementById('g-imprimir').addEventListener('click', ()=> window.print());
+})();
+
+// ---------- Formulario ----------
+(function(){
+  document.getElementById('f-generar').addEventListener('click', ()=>{
+    const nombre = document.getElementById('f-nombre').value || '(sin nombre)';
+    const desarrollo = document.getElementById('f-desarrollo').value.replace(/\n/g,'<br>');
+    const conclusion = document.getElementById('f-conclusion').value.replace(/\n/g,'<br>');
+    const titulo = proyecto ? proyecto.nombre : 'Mi trabajo';
+    const proyDesc = proyecto ? proyecto.nombre + ' — ' + proyecto.titulo : '';
+    const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+      <head><meta charset="utf-8"><title>${titulo}</title></head>
+      <body style="font-family:Calibri, Arial, sans-serif;">
+        <h1 style="color:#0F6E6A;">${titulo}</h1>
+        <p><strong>Proyecto:</strong> ${proyDesc}</p>
+        <p><strong>Alumno(a):</strong> ${nombre}</p><hr>
+        <h2 style="color:#0F6E6A;">Desarrollo</h2><p>${desarrollo||'—'}</p>
+        <h2 style="color:#0F6E6A;">Conclusión</h2><p>${conclusion||'—'}</p>
+      </body></html>`;
+    const blob = new Blob(['\ufeff', html], {type:'application/msword'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = titulo.replace(/\s+/g,'_') + '.doc';
+    a.click();
+  });
+})();
+</script>
+<script async src="https://cse.google.com/cse.js?cx=TU_CX_AQUI"></script>
+</body>
+</html>

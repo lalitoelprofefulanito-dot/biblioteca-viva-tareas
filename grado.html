@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sección de Tareas — Biblioteca Viva</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bv-header">
+  <div>
+    <h1 id="titulo-grado">Sección de Tareas</h1>
+    <div class="sub">Biblioteca Viva</div>
+  </div>
+  <a class="back" href="index.html">← Portada</a>
+</header>
+
+<main>
+  <div class="card">
+    <h2>¿Qué proyecto estás trabajando?</h2>
+    <p class="small-note">Elige el libro, el campo formativo y escribe el nombre de tu proyecto.</p>
+
+    <label for="sel-libro">1. Libro</label>
+    <select id="sel-libro"><option value="">— Selecciona —</option></select>
+
+    <label for="sel-campo">2. Campo formativo</label>
+    <select id="sel-campo" disabled><option value="">— Selecciona —</option></select>
+
+    <label for="txt-proyecto">3. Escribe el nombre de tu proyecto</label>
+    <div class="autocomplete-wrap">
+      <input type="text" id="txt-proyecto" placeholder="Empieza a escribir…" disabled autocomplete="off">
+      <div id="lista-autocomplete" class="autocomplete-list" style="display:none;"></div>
+    </div>
+    <input type="hidden" id="hid-proyecto-id">
+
+    <div id="preview" style="display:none;" class="info-box">
+      <span class="campo" id="prev-campo"></span>
+      <h3 id="prev-nombre"></h3>
+      <p id="prev-titulo"></p>
+      <p><span class="tag" id="prev-tool"></span></p>
+    </div>
+
+    <button id="btn-ir" disabled>Ir a mi tarea →</button>
+  </div>
+
+  <div id="sin-datos" class="card small-note" style="display:none;">
+    Este grado todavía no tiene proyectos cargados en <code>data.js</code>. Se irán agregando por lotes,
+    igual que se hizo con 1er grado.
+  </div>
+</main>
+
+<footer class="bv-footer">Biblioteca Viva · Escuela Primaria "Molino de Rosas"</footer>
+
+<script src="data.js"></script>
+<script src="common.js"></script>
+<script src="counter.js"></script>
+<script>
+const params = new URLSearchParams(window.location.search);
+const grado = params.get('grado') || '1';
+const nombresGrado = {'1':'Primer','2':'Segundo','3':'Tercer','4':'Cuarto','5':'Quinto','6':'Sexto'};
+document.getElementById('titulo-grado').textContent = 'Sección de Tareas — ' + (nombresGrado[grado]||grado) + ' Grado';
+bvContar('grado-' + grado);
+
+const selLibro = document.getElementById('sel-libro');
+const selCampo = document.getElementById('sel-campo');
+const txtProyecto = document.getElementById('txt-proyecto');
+const listaAuto = document.getElementById('lista-autocomplete');
+const hidId = document.getElementById('hid-proyecto-id');
+const btnIr = document.getElementById('btn-ir');
+const preview = document.getElementById('preview');
+
+function unique(arr){ return [...new Set(arr)]; }
+const datosGrado = PROYECTOS.filter(p => p.grado === grado);
+
+if(!datosGrado.length){
+  document.getElementById('sin-datos').style.display = 'block';
+} else {
+  unique(datosGrado.map(p=>p.libro)).forEach(l=>{
+    const o = document.createElement('option'); o.value=l; o.textContent=l;
+    selLibro.appendChild(o);
+  });
+}
+
+function resetFrom(level){
+  if(level<=2){ selCampo.innerHTML='<option value="">— Selecciona —</option>'; selCampo.disabled=true; }
+  if(level<=3){ txtProyecto.value=''; txtProyecto.disabled=true; hidId.value=''; listaAuto.style.display='none'; }
+  preview.style.display='none';
+  btnIr.disabled = true;
+}
+
+selLibro.addEventListener('change', ()=>{
+  resetFrom(2);
+  if(!selLibro.value) return;
+  const campos = unique(datosGrado.filter(p=>p.libro===selLibro.value).map(p=>p.campo));
+  campos.forEach(c=>{
+    const o = document.createElement('option'); o.value=c; o.textContent=c;
+    selCampo.appendChild(o);
+  });
+  selCampo.disabled = false;
+});
+
+selCampo.addEventListener('change', ()=>{
+  resetFrom(3);
+  if(!selCampo.value) return;
+  txtProyecto.disabled = false;
+});
+
+function subset(){
+  return datosGrado.filter(p=>p.libro===selLibro.value && p.campo===selCampo.value);
+}
+
+txtProyecto.addEventListener('input', ()=>{
+  hidId.value=''; btnIr.disabled=true; preview.style.display='none';
+  const q = txtProyecto.value.trim().toLowerCase();
+  listaAuto.innerHTML='';
+  if(!q){ listaAuto.style.display='none'; return; }
+  const matches = subset().filter(p => p.nombre.toLowerCase().includes(q) || p.titulo.toLowerCase().includes(q));
+  if(!matches.length){ listaAuto.style.display='none'; return; }
+  matches.forEach(p=>{
+    const div = document.createElement('div');
+    div.textContent = p.nombre + ' — ' + p.titulo;
+    div.addEventListener('click', ()=> seleccionar(p));
+    listaAuto.appendChild(div);
+  });
+  listaAuto.style.display='block';
+});
+
+function seleccionar(p){
+  txtProyecto.value = p.nombre;
+  hidId.value = p.id;
+  listaAuto.style.display='none';
+  document.getElementById('prev-campo').textContent = p.campo;
+  document.getElementById('prev-nombre').textContent = p.nombre + ' — ' + p.titulo;
+  document.getElementById('prev-titulo').textContent = p.tarea;
+  document.getElementById('prev-tool').textContent = TOOL_LABELS[p.herramienta];
+  preview.style.display='block';
+  btnIr.disabled = false;
+}
+
+btnIr.addEventListener('click', ()=>{
+  const p = PROYECTOS.find(x=>x.id === hidId.value);
+  if(!p) return;
+  window.location.href = 'tarea.html?id=' + encodeURIComponent(p.id);
+});
+
+document.addEventListener('click', (e)=>{
+  if(!e.target.closest('.autocomplete-wrap')) listaAuto.style.display='none';
+});
+</script>
+</body>
+</html>
