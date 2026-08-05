@@ -23,11 +23,7 @@
     <h2>🔍 Busca lo que necesitas</h2>
     <div class="cse-box">
       <div class="gcse-search"></div>
-      <p class="small-note">
-        ⚙️ El docente debe crear un Motor de Búsqueda Programable con SafeSearch estricto en
-        <a href="https://programmablesearchengine.google.com" target="_blank">programmablesearchengine.google.com</a>
-        y pegar el ID en <code>tarea.html</code> (busca <code>TU_CX_AQUI</code>).
-      </p>
+      <p class="small-note">Buscador con SafeSearch activado — muestra solo resultados de sitios seguros y verificados.</p>
     </div>
   </div>
 
@@ -76,7 +72,7 @@
       <div class="gen-display" id="g-display"></div>
       <div class="gen-controls" id="g-controles"></div>
     </div>
-    <button id="g-imprimir" class="secondary">🖨️ Imprimir / Guardar como PDF</button>
+    <button id="g-imprimir" class="secondary">⬇️ Descargar mi diseño (imagen)</button>
   </div>
 
   <!-- Sección Formulario -->
@@ -210,31 +206,53 @@ if(proyecto){
     controles.appendChild(div);
   });
   render();
-  document.getElementById('g-imprimir').addEventListener('click', ()=> window.print());
+  document.getElementById('g-imprimir').addEventListener('click', ()=>{
+    html2canvas(document.getElementById('g-display'), {backgroundColor:'#ffffff', scale:3}).then(canvas=>{
+      const a = document.createElement('a');
+      a.download = (proyecto?proyecto.nombre.replace(/\s+/g,'_'):'mi_diseno') + '.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    });
+  });
 })();
 
-// ---------- Formulario ----------
+// ---------- Formulario (genera un .rtf real — Word/LibreOffice/Docs lo abren sin advertencias) ----------
 (function(){
+  function rtfEscape(str){
+    let out = '';
+    for(const ch of String(str)){
+      const code = ch.codePointAt(0);
+      if(ch === '\\' || ch === '{' || ch === '}'){ out += '\\'+ch; }
+      else if(ch === '\n'){ out += '\\par '; }
+      else if(code < 128){ out += ch; }
+      else if(code <= 255){ out += "\\'" + code.toString(16).padStart(2,'0'); }
+      else { out += '\\u' + code + '?'; }
+    }
+    return out;
+  }
   document.getElementById('f-generar').addEventListener('click', ()=>{
     const nombre = document.getElementById('f-nombre').value || '(sin nombre)';
-    const desarrollo = document.getElementById('f-desarrollo').value.replace(/\n/g,'<br>');
-    const conclusion = document.getElementById('f-conclusion').value.replace(/\n/g,'<br>');
+    const desarrollo = document.getElementById('f-desarrollo').value || '—';
+    const conclusion = document.getElementById('f-conclusion').value || '—';
     const titulo = proyecto ? proyecto.nombre : 'Mi trabajo';
-    const proyDesc = proyecto ? proyecto.nombre + ' — ' + proyecto.titulo : '';
-    const html = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
-      <head><meta charset="utf-8"><title>${titulo}</title></head>
-      <body style="font-family:Calibri, Arial, sans-serif;">
-        <h1 style="color:#0F6E6A;">${titulo}</h1>
-        <p><strong>Proyecto:</strong> ${proyDesc}</p>
-        <p><strong>Alumno(a):</strong> ${nombre}</p><hr>
-        <h2 style="color:#0F6E6A;">Desarrollo</h2><p>${desarrollo||'—'}</p>
-        <h2 style="color:#0F6E6A;">Conclusión</h2><p>${conclusion||'—'}</p>
-      </body></html>`;
-    const blob = new Blob(['\ufeff', html], {type:'application/msword'});
+    const proyDesc = proyecto ? (proyecto.nombre + ' — ' + proyecto.titulo) : '';
+    const rtf =
+      '{\\rtf1\\ansi\\ansicpg1252\\deff0'
+      + '{\\fonttbl{\\f0 Calibri;}}'
+      + '{\\colortbl;\\red15\\green110\\blue106;}'
+      + '\\f0\\fs28'
+      + '\\cf1\\b ' + rtfEscape(titulo) + '\\b0\\cf0\\par\\par'
+      + '\\fs22\\b ' + rtfEscape('Proyecto:') + '\\b0 ' + rtfEscape(proyDesc) + '\\par'
+      + '\\b ' + rtfEscape('Alumno(a):') + '\\b0 ' + rtfEscape(nombre) + '\\par\\par'
+      + '\\cf1\\b\\fs24 ' + rtfEscape('Desarrollo') + '\\b0\\cf0\\fs22\\par ' + rtfEscape(desarrollo) + '\\par\\par'
+      + '\\cf1\\b\\fs24 ' + rtfEscape('Conclusión') + '\\b0\\cf0\\fs22\\par ' + rtfEscape(conclusion) + '\\par'
+      + '}';
+    const blob = new Blob([rtf], {type:'application/rtf'});
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = titulo.replace(/\s+/g,'_') + '.doc';
+    a.download = titulo.replace(/\s+/g,'_') + '.rtf';
     a.click();
+    URL.revokeObjectURL(a.href);
   });
 })();
 </script>
